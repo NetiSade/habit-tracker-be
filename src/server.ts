@@ -353,8 +353,12 @@ app.delete(
   async (req: Request, res: Response) => {
     try {
       const { habitId } = req.params;
-      // Find the habit to be deleted
-      const deletedHabit = await Habit.findOne({ _id: habitId });
+      const { userId: requesterId } = req as Request & { userId?: string };
+      // Find the habit to be deleted, only if it belongs to the requester
+      const deletedHabit = await Habit.findOne({
+        _id: habitId,
+        user: requesterId,
+      });
       if (!deletedHabit) {
         return res.status(404).json({ message: "Habit not found" });
       }
@@ -384,9 +388,15 @@ app.delete(
   }
 );
 
-app.get("/habits/:userId/summary", async (req, res) => {
+app.get("/habits/:userId/summary", authMiddleware, async (req, res) => {
   try {
     const { userId } = req.params;
+    const { userId: requesterId } = req as Request & { userId?: string };
+
+    // Users can only read their own summary
+    if (userId !== requesterId) {
+      return res.status(403).json({ error: "Forbidden" });
+    }
     const { start_date, end_date } = req.query;
 
     if (!userId) {
